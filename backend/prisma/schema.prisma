@@ -1,0 +1,84 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  nom          String
+  prenom       String
+  role         String         @default("user")
+  dateCreation DateTime       @default(now())
+  incomes      Income[]
+  expenses     Expense[]
+  budgets      Budget[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Category {
+  id       String    @id @default(uuid())
+  nom      String
+  type     String    // "income" ou "expense"
+  couleur  String    // code couleur hex (ex: #FF5A5F)
+  icone    String    // nom de l'icône Flutter (ex: shopping_cart)
+  incomes  Income[]
+  expenses Expense[]
+
+  @@map("categories")
+}
+
+model Income {
+  id          String   @id @default(uuid())
+  montant     Float
+  date        DateTime @default(now())
+  description String?
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@map("incomes")
+}
+
+model Expense {
+  id           String   @id @default(uuid())
+  montant      Float
+  date         DateTime @default(now())
+  description  String?
+  modePaiement String   // "carte", "especes", "virement", etc.
+  categoryId   String
+  category     Category @relation(fields: [categoryId], references: [id])
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+
+  @@map("expenses")
+}
+
+model Budget {
+  id       String @id @default(uuid())
+  montant  Float
+  periode  String // "daily", "weekly", "monthly", "yearly"
+  userId   String
+  user     User   @relation(fields: [userId], references: [id])
+
+  @@map("budgets")
+}
+
+model Notification {
+  id      String   @id @default(uuid())
+  message String
+  statut  String   @default("unread") // "read" ou "unread"
+  date    DateTime @default(now())
+  userId  String
+  user    User     @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}

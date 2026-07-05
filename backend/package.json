@@ -1,0 +1,17 @@
+{
+  "name": "cashcontrol-backend",
+  "version": "1.0.0",
+  "description": "Gestion de base de données avec Prisma pour CashControl",
+  "main": "index.js",
+  "scripts": {
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "generate": "prisma generate"
+  },
+  "devDependencies": {
+    "prisma": "^5.14.0"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0"
+  }
+}

@@ -1,0 +1,41 @@
+# ===========================
+# CashControl - .gitignore
+# ===========================
+
+# Fichiers sensibles (NE JAMAIS COMMITTER)
+backend/.env
+frontend/.env
+
+# Node.js (backend Prisma)
+backend/node_modules/
+backend/.prisma/
+
+# Flutter / Dart
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/.packages
+frontend/build/
+frontend/.fvm/
+
+# Fichiers de build natifs
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/key.properties
+frontend/*.keystore
+frontend/*.jks
+frontend/ios/Pods/
+frontend/ios/.symlinks/
+frontend/macos/Pods/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

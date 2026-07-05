@@ -1,0 +1,318 @@
+Cahier des charges
+Application de gestion des dépenses « CashControl »
+1. Présentation du projet
+1.1 Nom du projet
+
+CashControl
+
+1.2 Contexte
+
+De nombreuses personnes rencontrent des difficultés à gérer leurs dépenses quotidiennes et à suivre leur budget. Les dépenses sont souvent enregistrées sur papier ou ne sont pas suivies, ce qui entraîne des difficultés à maîtriser les finances personnelles.
+
+L'application CashControl est conçue pour permettre aux utilisateurs de suivre leurs revenus, leurs dépenses et leurs économies de manière simple, intuitive et sécurisée.
+
+2. Objectifs
+
+L'application doit permettre à l'utilisateur de :
+
+gérer ses revenus
+enregistrer ses dépenses
+suivre son budget
+consulter des statistiques
+visualiser l'évolution de ses finances
+recevoir des alertes lorsque le budget est dépassé
+exporter ses données
+3. Public cible
+Étudiants
+Salariés
+Entrepreneurs
+Familles
+Toute personne souhaitant gérer son budget
+4. Plateforme
+
+Application Web Responsive
+
+Compatible avec :
+
+Chrome
+Firefox
+Edge
+Safari
+
+Version mobile ultérieure.
+
+5. Fonctionnalités
+5.1 Authentification
+Utilisateur
+inscription
+connexion
+mot de passe oublié
+modification du profil
+changement du mot de passe
+déconnexion
+5.2 Tableau de bord
+
+Afficher :
+
+Solde actuel
+Revenus du mois
+Dépenses du mois
+Économies
+Budget restant
+
+Graphiques :
+
+dépenses par catégorie
+revenus mensuels
+évolution du solde
+comparaison revenu/dépense
+5.3 Gestion des catégories
+
+L'utilisateur peut créer ses catégories.
+
+Exemple :
+
+Alimentation
+Transport
+Santé
+Éducation
+Loisirs
+Internet
+Eau
+Électricité
+Salaire
+Prime
+
+Fonctions :
+
+Ajouter
+Modifier
+Supprimer
+5.4 Gestion des revenus
+
+Informations :
+
+montant
+catégorie
+date
+description
+
+Fonctions :
+
+ajouter
+modifier
+supprimer
+rechercher
+5.5 Gestion des dépenses
+
+Informations :
+
+montant
+catégorie
+date
+mode de paiement
+description
+
+Fonctions :
+
+ajouter
+modifier
+supprimer
+filtrer
+rechercher
+5.6 Gestion du budget
+
+L'utilisateur peut définir :
+
+Budget :
+
+journalier
+hebdomadaire
+mensuel
+annuel
+
+Le système calcule automatiquement :
+
+budget consommé
+budget restant
+pourcentage utilisé
+5.7 Alertes
+
+Notifications lorsque :
+
+le budget est atteint à 80 %
+le budget est dépassé
+aucune dépense enregistrée depuis plusieurs jours
+rappel de paiement
+5.8 Rapports
+
+Possibilité d'exporter :
+
+PDF
+Excel
+CSV
+
+Rapports :
+
+dépenses mensuelles
+dépenses annuelles
+revenus
+bilan financier
+5.9 Recherche
+
+Recherche par :
+
+date
+montant
+catégorie
+mot-clé
+5.10 Statistiques
+
+Graphiques :
+
+Camembert
+Histogramme
+Courbe
+
+Statistiques :
+
+dépenses par catégorie
+revenus par mois
+évolution des dépenses
+économies réalisées
+5.11 Administration
+
+Administrateur :
+
+gérer les utilisateurs
+consulter les statistiques globales
+désactiver un compte
+supprimer un compte
+6. Règles de gestion
+Une dépense appartient à une seule catégorie.
+Un revenu appartient à une seule catégorie.
+Le montant doit être supérieur à zéro.
+Une catégorie ne peut pas être supprimée si elle contient des opérations.
+Chaque utilisateur ne voit que ses propres données.
+Les données sont sauvegardées automatiquement.
+7. Exigences non fonctionnelles
+Performance
+chargement inférieur à 2 secondes
+optimisation des requêtes SQL
+Sécurité
+mot de passe chiffré (BCrypt)
+authentification JWT
+protection CSRF
+validation des données
+protection contre les injections SQL
+Disponibilité
+disponibilité 24h/24
+sauvegarde automatique
+Ergonomie
+interface moderne
+responsive design
+navigation intuitive
+8. Technologies
+Front-end
+HTML5
+CSS3
+Bootstrap 5
+JavaScript
+React.js (option)
+Back-end
+Spring Boot
+
+ou
+
+Laravel
+
+ou
+
+Node.js (Express)
+Base de données
+MySQL
+
+ou
+
+PostgreSQL
+9. Base de données
+Utilisateur
+id
+nom
+prénom
+email
+téléphone
+mot_de_passe
+photo
+rôle
+date_creation
+Catégorie
+id
+nom
+type (revenu/dépense)
+couleur
+icône
+Revenu
+id
+montant
+date
+description
+catégorie_id
+utilisateur_id
+Dépense
+id
+montant
+date
+description
+mode_paiement
+catégorie_id
+utilisateur_id
+Budget
+id
+montant
+période
+utilisateur_id
+Notification
+id
+message
+statut
+date
+utilisateur_id
+10. Cas d'utilisation principaux
+S'inscrire
+Se connecter
+Ajouter une dépense
+Ajouter un revenu
+Définir un budget
+Consulter les statistiques
+Rechercher une dépense
+Modifier une dépense
+Supprimer une dépense
+Exporter les rapports
+Recevoir des alertes
+11. Architecture proposée
+Utilisateur
+      │
+      ▼
+Interface Web (React/Bootstrap)
+      │
+      ▼
+API REST (Spring Boot)
+      │
+      ▼
+Services
+      │
+      ▼
+MySQL
+12. Évolutions futures
+Synchronisation bancaire
+Scanner des reçus (OCR)
+Intelligence artificielle pour l'analyse des dépenses
+Prévision des dépenses futures
+Gestion de plusieurs portefeuilles
+Gestion de comptes familiaux
+Application Android et iOS
+Notifications par e-mail et SMS
+Tableau de bord avec indicateurs financiers avancés
+
+Ce cahier des charges constitue une base solide pour un projet professionnel. Si vous réalisez ce projet en Spring Boot + React + MySQL, je peux également vous fournir le diagramme UML complet (cas d'utilisation, classes, séquences), le MCD/MLD et un planning de développement adapté à ce cahier des charges.
