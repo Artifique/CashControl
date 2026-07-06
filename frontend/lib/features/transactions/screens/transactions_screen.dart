@@ -4,7 +4,6 @@ import '../../../core/services/income_service.dart';
 import '../../../core/services/expense_service.dart';
 import '../../../core/models/income_model.dart';
 import '../../../core/models/expense_model.dart';
-import 'add_transaction_screen.dart';
 import 'package:intl/intl.dart';
 
 class TransactionsScreen extends StatefulWidget {
@@ -24,7 +23,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   List<Map<String, dynamic>> _allTransactions = [];
   List<Map<String, dynamic>> _filteredTransactions = [];
 
-  final _currencyFormat = NumberFormat.currency(locale: 'fr_FR', symbol: '€');
+  final _currencyFormat = NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA');
 
   @override
   void initState() {

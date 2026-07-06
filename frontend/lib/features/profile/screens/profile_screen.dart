@@ -4,6 +4,8 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/models/notification_model.dart';
+import '../../../shared/widgets/success_dialog.dart';
+import 'notifications_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool isDarkTheme;
@@ -22,7 +24,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = true;
   UserModel? _userProfile;
   List<NotificationModel> _notifications = [];
-  bool _showNotifications = false;
 
   @override
   void initState() {
@@ -46,24 +47,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _logout() async {
-    final confirmed = await showDialog<bool>(
+    await AppDialog.show(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Déconnexion"),
-        content: const Text("Êtes-vous sûr de vouloir vous déconnecter ?"),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Annuler")),
-          TextButton(onPressed: () => Navigator.pop(context, true), style: TextButton.styleFrom(foregroundColor: AppColors.expense), child: const Text("Se déconnecter")),
-        ],
-      ),
+      type: DialogType.warning,
+      title: 'Déconnexion',
+      message: 'Êtes-vous sûr de vouloir vous déconnecter de votre compte ?',
+      confirmText: 'Se déconnecter',
+      cancelText: 'Annuler',
+      onConfirm: () async => await _authService.signOut(),
     );
-    if (confirmed == true) await _authService.signOut();
   }
 
-  void _markAllRead() async {
-    await _notificationService.markAllAsRead();
-    _loadData();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,28 +120,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: Icons.notifications_none_rounded,
                     title: "Notifications${unreadCount > 0 ? ' ($unreadCount non lues)' : ''}",
                     trailing: unreadCount > 0
-                        ? TextButton(onPressed: _markAllRead, child: const Text("Tout lire", style: TextStyle(color: AppColors.primary, fontSize: 12)))
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              gradient: AppColors.primaryGradient,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '$unreadCount',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
+                          )
                         : null,
-                    onTap: () => setState(() => _showNotifications = !_showNotifications),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                    ).then((_) => _loadData()),
                   ),
-
-                  // Liste des notifications
-                  if (_showNotifications && _notifications.isNotEmpty) ...[
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkCard : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder.withOpacity(0.5)),
-                      ),
-                      child: Column(children: _notifications.take(5).map((n) => ListTile(
-                        leading: Icon(n.isRead ? Icons.notifications_none_rounded : Icons.notifications_active_rounded, color: n.isRead ? AppColors.textSecondaryDark : AppColors.primary),
-                        title: Text(n.message, style: TextStyle(fontSize: 13, fontWeight: n.isRead ? FontWeight.normal : FontWeight.bold)),
-                        subtitle: Text(_formatDate(n.date), style: const TextStyle(fontSize: 11)),
-                        onTap: () async { await _notificationService.markAsRead(n.id); _loadData(); },
-                      )).toList()),
-                    ),
-                  ],
 
                   // Mode sombre
                   _settingsTile(
@@ -182,34 +171,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text("Nouveau mot de passe"),
+        title: const Text('Nouveau mot de passe', style: TextStyle(fontWeight: FontWeight.bold)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         content: TextField(
           controller: newPassController,
           obscureText: true,
-          decoration: const InputDecoration(hintText: "Saisir le nouveau mot de passe"),
+          decoration: InputDecoration(
+            hintText: 'Saisir le nouveau mot de passe',
+            prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Annuler")),
-          TextButton(
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          ElevatedButton(
             onPressed: () async {
               if (newPassController.text.length >= 6) {
                 await _authService.updatePassword(newPassController.text);
                 if (mounted) Navigator.pop(context);
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Mot de passe mis à jour !"), backgroundColor: AppColors.income));
+                if (mounted) AppDialog.showSnack(context, 'Mot de passe mis à jour avec succès !', type: DialogType.success);
+              } else {
+                AppDialog.showSnack(context, 'Le mot de passe doit contenir au moins 6 caractères.', type: DialogType.warning);
               }
             },
-            child: const Text("Confirmer"),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('Confirmer', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
-  }
-
-  String _formatDate(DateTime date) {
-    final diff = DateTime.now().difference(date);
-    if (diff.inDays == 0) return "Aujourd'hui";
-    if (diff.inDays == 1) return "Hier";
-    return "${diff.inDays} jours";
   }
 
   Widget _settingsTile({required IconData icon, required String title, Widget? trailing, Color? color, VoidCallback? onTap}) {

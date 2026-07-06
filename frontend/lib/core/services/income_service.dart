@@ -87,6 +87,6 @@ class IncomeService {
 
   Future<double> getTotalForMonth(int year, int month) async {
     final incomes = await getByMonth(year, month);
-    return incomes.fold(0.0, (sum, inc) => sum + inc.montant);
+    return incomes.fold<double>(0.0, (sum, inc) => sum + inc.montant);
   }
 }

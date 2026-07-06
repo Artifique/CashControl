@@ -3,7 +3,9 @@ import '../../../core/theme/colors.dart';
 import '../../../core/services/income_service.dart';
 import '../../../core/services/expense_service.dart';
 import '../../../core/services/category_service.dart';
+import '../../../core/services/budget_alert_service.dart';
 import '../../../core/models/category_model.dart';
+import '../../../shared/widgets/success_dialog.dart';
 import 'package:intl/intl.dart';
 
 class AddTransactionScreen extends StatefulWidget {
@@ -63,7 +65,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void _saveTransaction() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategoryId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Veuillez sélectionner une catégorie.")));
+      AppDialog.showSnack(context, 'Veuillez sélectionner une catégorie.',
+          type: DialogType.warning);
       return;
     }
 
@@ -79,6 +82,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           date: _selectedDate,
           description: _descController.text.trim(),
         );
+        if (mounted) {
+          await AppDialog.show(
+            context: context,
+            type: DialogType.success,
+            title: 'Revenu enregistré !',
+            message:
+                'Votre revenu de ${amount.toStringAsFixed(0)} FCFA a été ajouté avec succès.',
+            confirmText: 'Super !',
+            onConfirm: () => Navigator.pop(context, true),
+          );
+          if (mounted) Navigator.pop(context, true);
+        }
       } else {
         await (_transactionService as ExpenseService).create(
           montant: amount,
@@ -87,19 +102,75 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           description: _descController.text.trim(),
           modePaiement: _paymentMode,
         );
-      }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Opération ajoutée !"), backgroundColor: AppColors.income));
-        Navigator.pop(context, true);
+        // Vérification des budgets en arrière-plan
+        final alerts = await BudgetAlertService().checkAndNotify();
+
+        if (mounted) {
+          if (alerts.any((a) => a.level == BudgetAlertLevel.exceeded)) {
+            // Dialog d'alerte dépassement
+            final exceeded = alerts.firstWhere(
+                (a) => a.level == BudgetAlertLevel.exceeded);
+            await AppDialog.show(
+              context: context,
+              type: DialogType.error,
+              title: '🚨 Budget dépassé !',
+              message:
+                  'Votre budget ${_periodLabel(exceeded.periode)} de ${exceeded.budget.toStringAsFixed(0)} FCFA est dépassé !\n\nDépensé : ${exceeded.spent.toStringAsFixed(0)} FCFA (${exceeded.percentage.toStringAsFixed(0)}%)',
+              confirmText: 'J\'ai compris',
+              onConfirm: () => Navigator.pop(context, true),
+            );
+          } else if (alerts.any(
+              (a) => a.level == BudgetAlertLevel.approaching)) {
+            // Dialog d'avertissement approche
+            final approaching = alerts.firstWhere(
+                (a) => a.level == BudgetAlertLevel.approaching);
+            await AppDialog.show(
+              context: context,
+              type: DialogType.warning,
+              title: '⚠️ Budget bientôt atteint',
+              message:
+                  'Attention ! Votre budget ${_periodLabel(approaching.periode)} est utilisé à ${approaching.percentage.toStringAsFixed(0)}%.\n\nDépensé : ${approaching.spent.toStringAsFixed(0)} / ${approaching.budget.toStringAsFixed(0)} FCFA',
+              confirmText: 'OK',
+              onConfirm: () => Navigator.pop(context, true),
+            );
+          } else {
+            await AppDialog.show(
+              context: context,
+              type: DialogType.success,
+              title: 'Dépense enregistrée !',
+              message:
+                  'Votre dépense de ${amount.toStringAsFixed(0)} FCFA a été ajoutée avec succès.',
+              confirmText: 'Parfait !',
+              onConfirm: () => Navigator.pop(context, true),
+            );
+          }
+          if (mounted) Navigator.pop(context, true);
+        }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Erreur : ${e.toString()}"), backgroundColor: AppColors.expense));
+        await AppDialog.show(
+          context: context,
+          type: DialogType.error,
+          title: 'Erreur',
+          message: e.toString(),
+          confirmText: 'Réessayer',
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  String _periodLabel(String periode) {
+    const labels = {
+      'daily': 'quotidien',
+      'weekly': 'hebdomadaire',
+      'monthly': 'mensuel',
+      'yearly': 'annuel',
+    };
+    return labels[periode] ?? periode;
   }
 
   Future<void> _pickDate() async {
@@ -144,7 +215,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: themeColor),
                       textAlign: TextAlign.center,
                       decoration: InputDecoration(
-                        hintText: "0.00 €",
+                        hintText: "0.00 FCFA",
                         hintStyle: TextStyle(color: themeColor.withOpacity(0.5)),
                         contentPadding: const EdgeInsets.symmetric(vertical: 24),
                         focusedBorder: OutlineInputBorder(

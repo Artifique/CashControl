@@ -29,7 +29,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Map<String, dynamic>> _recentTransactions = [];
   Map<String, double> _categoryExpenses = {};
 
-  final _currencyFormat = NumberFormat.currency(locale: 'fr_FR', symbol: '€');
+  final _currencyFormat = NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA');
   final _now = DateTime.now();
 
   @override

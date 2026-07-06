@@ -21,7 +21,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   double _dailyExpenses = 0.0;
   Map<String, double> _budgets = {'daily': 0.0, 'weekly': 0.0, 'monthly': 0.0};
 
-  final _currencyFormat = NumberFormat.currency(locale: 'fr_FR', symbol: '€');
+  final _currencyFormat = NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA');
 
   @override
   void initState() {
@@ -69,7 +69,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
         content: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(hintText: "Montant en €", suffixText: "€"),
+          decoration: const InputDecoration(hintText: "Montant en FCFA", suffixText: "FCFA"),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Annuler")),

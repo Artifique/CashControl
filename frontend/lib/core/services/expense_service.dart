@@ -110,7 +110,7 @@ class ExpenseService {
 
   Future<double> getTotalForPeriod(DateTime from, DateTime to) async {
     final expenses = await getForPeriod(from, to);
-    return expenses.fold(0.0, (sum, exp) => sum + exp.montant);
+    return expenses.fold<double>(0.0, (sum, exp) => sum + exp.montant);
   }
 
   /// Retourne un Map {categoryName: totalAmount} pour un mois donné

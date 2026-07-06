@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/colors.dart';
 import 'shared/widgets/navigation_hub.dart';
@@ -7,6 +8,9 @@ import 'features/auth/screens/login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialisation de la localisation en français
+  await initializeDateFormatting('fr_FR', null);
 
   // Initialisation de Supabase avec les identifiants fournis
   await Supabase.initialize(
