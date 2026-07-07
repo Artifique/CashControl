@@ -1,3 +1,4 @@
+import '../utils/json_helpers.dart';
 import 'category_model.dart';
 
 class ExpenseModel {
@@ -5,10 +6,10 @@ class ExpenseModel {
   final double montant;
   final DateTime date;
   final String? description;
-  final String modePaiement; // "Carte", "Espèces", etc.
+  final String modePaiement;
   final String categoryId;
   final String userId;
-  final CategoryModel? category; // Jointure optionnelle
+  final CategoryModel? category;
 
   ExpenseModel({
     required this.id,
@@ -23,22 +24,23 @@ class ExpenseModel {
 
   factory ExpenseModel.fromJson(Map<String, dynamic> json) {
     return ExpenseModel(
-      id: json['id'] as String,
-      montant: (json['montant'] as num).toDouble(),
-      date: DateTime.parse(json['date'] as String),
-      description: json['description'] as String?,
-      modePaiement: json['modePaiement'] as String? ?? 'Carte',
-      categoryId: json['categoryId'] as String,
-      userId: json['userId'] as String,
+      id: JsonHelpers.reqString(json, 'id', 'id'),
+      montant: JsonHelpers.reqDouble(json, 'montant', 'montant'),
+      date: JsonHelpers.reqDateTime(json, 'date', 'date'),
+      description: JsonHelpers.optString(json, 'description', 'description'),
+      modePaiement: JsonHelpers.optString(json, 'modePaiement', 'mode_paiement') ?? 'Carte',
+      categoryId: JsonHelpers.reqString(json, 'categoryId', 'category_id'),
+      userId: JsonHelpers.reqString(json, 'userId', 'user_id'),
       category: json['categories'] != null
-          ? CategoryModel.fromJson(json['categories'] as Map<String, dynamic>)
+          ? (json['categories'] is List
+              ? CategoryModel.fromJson((json['categories'] as List).first as Map<String, dynamic>)
+              : CategoryModel.fromJson(json['categories'] as Map<String, dynamic>))
           : null,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
       'montant': montant,
       'date': date.toIso8601String(),
       'description': description,

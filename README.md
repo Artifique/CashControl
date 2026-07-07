@@ -58,6 +58,12 @@ npx prisma db push
 node seed.js
 ```
 
+Puis exécutez les politiques RLS dans le SQL Editor Supabase :
+
+```bash
+# Copier le contenu de backend/supabase/rls_policies.sql
+```
+
 ### 2. Application Flutter
 
 ```bash

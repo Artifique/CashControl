@@ -1,0 +1,2 @@
+C:/Users/DELL/Desktop/Projets/Depenses/Depenses/frontend/android/app/.cxx/RelWithDebInfo/2f3o4b5s/x86_64/CMakeFiles/edit_cache.dir
+C:/Users/DELL/Desktop/Projets/Depenses/Depenses/frontend/android/app/.cxx/RelWithDebInfo/2f3o4b5s/x86_64/CMakeFiles/rebuild_cache.dir

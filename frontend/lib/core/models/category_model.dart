@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import '../utils/json_helpers.dart';
 
 class CategoryModel {
   final String id;
   final String nom;
-  final String type; // 'income' ou 'expense'
-  final String couleur; // Ex: '#FF5A5F'
-  final String icone; // Ex: 'shopping_cart'
+  final String type;
+  final String couleur;
+  final String icone;
+  final String? userId;
 
   CategoryModel({
     required this.id,
@@ -13,29 +15,32 @@ class CategoryModel {
     required this.type,
     required this.couleur,
     required this.icone,
+    this.userId,
   });
+
+  bool get isSystem => userId == null;
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
     return CategoryModel(
-      id: json['id'] as String,
-      nom: json['nom'] as String,
-      type: json['type'] as String,
-      couleur: json['couleur'] as String,
-      icone: json['icone'] as String,
+      id: JsonHelpers.reqString(json, 'id', 'id'),
+      nom: JsonHelpers.reqString(json, 'nom', 'nom'),
+      type: JsonHelpers.reqString(json, 'type', 'type'),
+      couleur: JsonHelpers.reqString(json, 'couleur', 'couleur'),
+      icone: JsonHelpers.reqString(json, 'icone', 'icone'),
+      userId: JsonHelpers.optString(json, 'userId', 'user_id'),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
       'nom': nom,
       'type': type,
       'couleur': couleur,
       'icone': icone,
+      if (userId != null) 'userId': userId,
     };
   }
 
-  // Obtenir la couleur sous forme de classe Color Flutter
   Color get color {
     final hexStr = couleur.replaceFirst('#', '0xff');
     return Color(int.parse(hexStr));

@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/services/income_service.dart';
 import '../../../core/services/expense_service.dart';
+import '../../../core/services/category_service.dart';
 import '../../../core/models/income_model.dart';
 import '../../../core/models/expense_model.dart';
+import '../../../core/models/category_model.dart';
 import 'package:intl/intl.dart';
+import 'add_transaction_screen.dart';
+import '../../../shared/widgets/success_dialog.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
@@ -16,10 +20,17 @@ class TransactionsScreen extends StatefulWidget {
 class _TransactionsScreenState extends State<TransactionsScreen> {
   final _incomeService = IncomeService();
   final _expenseService = ExpenseService();
+  final _categoryService = CategoryService();
 
   bool _isLoading = true;
   String _filterType = 'all';
   String _searchQuery = '';
+  DateTime? _dateFrom;
+  DateTime? _dateTo;
+  double? _minAmount;
+  double? _maxAmount;
+  String? _categoryFilter;
+  List<CategoryModel> _categories = [];
   List<Map<String, dynamic>> _allTransactions = [];
   List<Map<String, dynamic>> _filteredTransactions = [];
 
@@ -28,7 +39,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   void initState() {
     super.initState();
+    _loadCategories();
     _loadTransactions();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final cats = await _categoryService.getAllForUser();
+      if (mounted) setState(() => _categories = cats);
+    } catch (_) {}
   }
 
   Future<void> _loadTransactions() async {
@@ -63,7 +82,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       temp.sort((a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime));
       _allTransactions = temp;
       _applyFilters();
-    } catch (_) {} finally {
+    } catch (e) {
+      if (mounted) {
+        AppDialog.showSnack(context, e.toString(), type: DialogType.error);
+      }
+    } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -79,7 +102,112 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         (item['description'] as String).toLowerCase().contains(q) ||
         (item['category'] as String).toLowerCase().contains(q)).toList();
     }
+    if (_categoryFilter != null) {
+      temp = temp.where((item) => item['category'] == _categoryFilter).toList();
+    }
+    if (_dateFrom != null) {
+      temp = temp.where((item) => !(item['date'] as DateTime).isBefore(_dateFrom!)).toList();
+    }
+    if (_dateTo != null) {
+      final end = DateTime(_dateTo!.year, _dateTo!.month, _dateTo!.day, 23, 59, 59);
+      temp = temp.where((item) => !(item['date'] as DateTime).isAfter(end)).toList();
+    }
+    if (_minAmount != null) {
+      temp = temp.where((item) => (item['montant'] as double) >= _minAmount!).toList();
+    }
+    if (_maxAmount != null) {
+      temp = temp.where((item) => (item['montant'] as double) <= _maxAmount!).toList();
+    }
     setState(() => _filteredTransactions = temp);
+  }
+
+  Future<void> _showAdvancedFilters() async {
+    final minCtrl = TextEditingController(text: _minAmount?.toString() ?? '');
+    final maxCtrl = TextEditingController(text: _maxAmount?.toString() ?? '');
+    var from = _dateFrom;
+    var to = _dateTo;
+    String? cat = _categoryFilter;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Filtres avancés', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String?>(
+                value: cat,
+                decoration: const InputDecoration(labelText: 'Catégorie'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Toutes')),
+                  ..._categories.map((c) => DropdownMenuItem(value: c.nom, child: Text(c.nom))),
+                ],
+                onChanged: (v) => setSheet(() => cat = v),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: TextField(controller: minCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Montant min'))),
+                const SizedBox(width: 12),
+                Expanded(child: TextField(controller: maxCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Montant max'))),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: OutlinedButton(
+                  onPressed: () async {
+                    final p = await showDatePicker(context: ctx, initialDate: from ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime.now());
+                    if (p != null) setSheet(() => from = p);
+                  },
+                  child: Text(from == null ? 'Date début' : DateFormat('dd/MM/yy').format(from!)),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton(
+                  onPressed: () async {
+                    final p = await showDatePicker(context: ctx, initialDate: to ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime.now());
+                    if (p != null) setSheet(() => to = p);
+                  },
+                  child: Text(to == null ? 'Date fin' : DateFormat('dd/MM/yy').format(to!)),
+                )),
+              ]),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(child: OutlinedButton(
+                  onPressed: () {
+                    setState(() {
+                      _dateFrom = null; _dateTo = null; _minAmount = null; _maxAmount = null; _categoryFilter = null;
+                    });
+                    _applyFilters();
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Réinitialiser'),
+                )),
+                const SizedBox(width: 12),
+                Expanded(child: ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _dateFrom = from;
+                      _dateTo = to;
+                      _minAmount = double.tryParse(minCtrl.text.trim());
+                      _maxAmount = double.tryParse(maxCtrl.text.trim());
+                      _categoryFilter = cat;
+                    });
+                    _applyFilters();
+                    Navigator.pop(ctx);
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                  child: const Text('Appliquer', style: TextStyle(color: Colors.white)),
+                )),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _deleteTransaction(String id, String type) async {
@@ -96,10 +224,34 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
     if (confirmed == true) {
       setState(() => _isLoading = true);
-      type == 'income'
-          ? await _incomeService.delete(id)
-          : await _expenseService.delete(id);
-      _loadTransactions();
+      try {
+        if (type == 'income') {
+          await _incomeService.delete(id);
+        } else {
+          await _expenseService.delete(id);
+        }
+        await _loadTransactions();
+      } catch (e) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+          AppDialog.showSnack(context, e.toString(), type: DialogType.error);
+        }
+      }
+    }
+  }
+
+  Future<void> _editTransaction(String id, String type) async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddTransactionScreen(
+          isIncome: type == 'income',
+          transactionId: id,
+        ),
+      ),
+    );
+    if (result == true) {
+      await _loadTransactions();
     }
   }
 
@@ -112,8 +264,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         child: Padding(
           padding: const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 90),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text("Opérations", style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text("Opérations", style: Theme.of(context).textTheme.headlineMedium),
+                IconButton(
+                  icon: const Icon(Icons.filter_list_rounded, color: AppColors.primary),
+                  onPressed: _showAdvancedFilters,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
 
             // Recherche
             TextField(
@@ -165,7 +326,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   child: const Icon(Icons.delete_rounded, color: Colors.white),
                                 ),
                                 confirmDismiss: (_) async { _deleteTransaction(op['id'], op['type']); return false; },
-                                child: Container(
+                                child: InkWell(
+                                  onTap: () => _editTransaction(op['id'], op['type']),
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Container(
                                   margin: const EdgeInsets.only(bottom: 12),
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
@@ -187,6 +351,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                       Text(DateFormat('dd MMM yyyy', 'fr_FR').format(op['date']), style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryDark)),
                                     ]),
                                   ]),
+                                ),
                                 ),
                               );
                             },

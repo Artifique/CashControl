@@ -9,16 +9,19 @@ generator client {
 }
 
 model User {
-  id           String         @id @default(uuid())
-  email        String         @unique
-  nom          String
-  prenom       String
-  role         String         @default("user")
-  dateCreation DateTime       @default(now())
-  incomes      Income[]
-  expenses     Expense[]
-  budgets      Budget[]
-  notifications Notification[]
+  id               String            @id @default(uuid())
+  email            String            @unique
+  nom              String
+  prenom           String
+  role             String            @default("user")
+  actif            Boolean           @default(true)
+  dateCreation     DateTime          @default(now())
+  incomes          Income[]
+  expenses         Expense[]
+  budgets          Budget[]
+  notifications    Notification[]
+  categories       Category[]
+  paymentReminders PaymentReminder[]
 
   @@map("users")
 }
@@ -27,8 +30,10 @@ model Category {
   id       String    @id @default(uuid())
   nom      String
   type     String    // "income" ou "expense"
-  couleur  String    // code couleur hex (ex: #FF5A5F)
-  icone    String    // nom de l'icône Flutter (ex: shopping_cart)
+  couleur  String
+  icone    String
+  userId   String?   // null = catégorie système
+  user     User?     @relation(fields: [userId], references: [id])
   incomes  Income[]
   expenses Expense[]
 
@@ -69,6 +74,7 @@ model Budget {
   userId   String
   user     User   @relation(fields: [userId], references: [id])
 
+  @@unique([userId, periode])
   @@map("budgets")
 }
 
@@ -81,4 +87,15 @@ model Notification {
   user    User     @relation(fields: [userId], references: [id])
 
   @@map("notifications")
+}
+
+model PaymentReminder {
+  id           String   @id @default(uuid())
+  libelle      String
+  montant      Float
+  dateEcheance DateTime
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+
+  @@map("payment_reminders")
 }

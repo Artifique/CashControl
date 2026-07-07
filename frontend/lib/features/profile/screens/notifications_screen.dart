@@ -39,12 +39,19 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   Future<void> _loadNotifications() async {
     setState(() => _isLoading = true);
-    final notifs = await _service.getAll();
-    if (mounted) {
-      setState(() {
-        _notifications = notifs;
-        _isLoading = false;
-      });
+    try {
+      final notifs = await _service.getAll();
+      if (mounted) {
+        setState(() {
+          _notifications = notifs;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _showFeedback(e.toString());
+      }
     }
   }
 

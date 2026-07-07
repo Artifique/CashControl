@@ -19,7 +19,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   double _monthlyExpenses = 0.0;
   double _weeklyExpenses = 0.0;
   double _dailyExpenses = 0.0;
-  Map<String, double> _budgets = {'daily': 0.0, 'weekly': 0.0, 'monthly': 0.0};
+  double _yearlyExpenses = 0.0;
+  Map<String, double> _budgets = {'daily': 0.0, 'weekly': 0.0, 'monthly': 0.0, 'yearly': 0.0};
 
   final _currencyFormat = NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA');
 
@@ -41,18 +42,26 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
       final today = DateTime(now.year, now.month, now.day);
       final weekAgo = now.subtract(const Duration(days: 7));
       final monthStart = DateTime(now.year, now.month, 1);
+      final yearStart = DateTime(now.year, 1, 1);
 
       final dailyTotal = await _expenseService.getTotalForPeriod(today, today.add(const Duration(days: 1)));
       final weeklyTotal = await _expenseService.getTotalForPeriod(weekAgo, now);
       final monthlyTotal = await _expenseService.getTotalForPeriod(monthStart, now);
+      final yearlyTotal = await _expenseService.getTotalForPeriod(yearStart, now);
 
       setState(() {
         _budgets = budgetMap;
         _dailyExpenses = dailyTotal;
         _weeklyExpenses = weeklyTotal;
         _monthlyExpenses = monthlyTotal;
+        _yearlyExpenses = yearlyTotal;
       });
-    } catch (_) {
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.expense),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -60,9 +69,10 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
 
   void _editBudget(String period) async {
     final controller = TextEditingController(text: (_budgets[period] ?? 0.0) > 0 ? _budgets[period].toString() : '');
-    final name = {'daily': 'journalier', 'weekly': 'hebdomadaire', 'monthly': 'mensuel'}[period] ?? period;
+    final name = {'daily': 'journalier', 'weekly': 'hebdomadaire', 'monthly': 'mensuel', 'yearly': 'annuel'}[period] ?? period;
+    final hasBudget = (_budgets[period] ?? 0.0) > 0;
 
-    final result = await showDialog<double>(
+    final result = await showDialog<String>(
       context: context,
       builder: (_) => AlertDialog(
         title: Text("Budget $name"),
@@ -72,19 +82,42 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           decoration: const InputDecoration(hintText: "Montant en FCFA", suffixText: "FCFA"),
         ),
         actions: [
+          if (hasBudget)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'delete'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+              child: const Text("Supprimer"),
+            ),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Annuler")),
           TextButton(
-            onPressed: () => Navigator.pop(context, double.tryParse(controller.text.trim())),
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
             child: const Text("Valider"),
           ),
         ],
       ),
     );
 
-    if (result != null && result >= 0) {
-      setState(() => _isLoading = true);
-      await _budgetService.upsert(montant: result, periode: period);
-      _loadBudgetData();
+    if (result == null) return;
+
+    setState(() => _isLoading = true);
+    try {
+      if (result == 'delete') {
+        await _budgetService.deleteByPeriod(period);
+      } else {
+        final amount = double.tryParse(result);
+        if (amount == null || amount < 0) {
+          throw Exception('Montant invalide');
+        }
+        await _budgetService.upsert(montant: amount, periode: period);
+      }
+      await _loadBudgetData();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.expense),
+        );
+      }
     }
   }
 
@@ -117,6 +150,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                             _buildBudgetCard("Budget Hebdomadaire", "weekly", _weeklyExpenses, _budgets['weekly']!, isDark),
                             const SizedBox(height: 20),
                             _buildBudgetCard("Budget Mensuel", "monthly", _monthlyExpenses, _budgets['monthly']!, isDark),
+                            const SizedBox(height: 20),
+                            _buildBudgetCard("Budget Annuel", "yearly", _yearlyExpenses, _budgets['yearly']!, isDark),
                           ],
                         ),
                       ),
@@ -161,7 +196,14 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
               Text(budget > 0 ? _currencyFormat.format(budget) : "Non défini", style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.primary)),
             ]),
           ]),
-          const SizedBox(height: 20),
+          if (budget > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Restant : ${_currencyFormat.format((budget - spent) > 0 ? budget - spent : 0)}',
+              style: TextStyle(fontSize: 12, color: isOver ? AppColors.expense : AppColors.income, fontWeight: FontWeight.w600),
+            ),
+          ],
+          const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(

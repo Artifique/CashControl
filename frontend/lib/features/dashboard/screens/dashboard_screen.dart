@@ -5,12 +5,19 @@ import '../../../core/theme/colors.dart';
 import '../../../core/services/income_service.dart';
 import '../../../core/services/expense_service.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/services/budget_service.dart';
+import '../../statistics/screens/statistics_screen.dart';
 import '../../../core/models/income_model.dart';
 import '../../../core/models/expense_model.dart';
 import 'package:intl/intl.dart';
+import '../../profile/screens/notifications_screen.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/models/user_model.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final VoidCallback? onSeeAll;
+
+  const DashboardScreen({super.key, this.onSeeAll});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -20,11 +27,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final _incomeService = IncomeService();
   final _expenseService = ExpenseService();
   final _notificationService = NotificationService();
+  final _budgetService = BudgetService();
+  final _authService = AuthService();
+
+  String _userName = 'Utilisateur';
 
   bool _isLoading = true;
   double _totalIncomes = 0.0;
   double _totalExpenses = 0.0;
   double _balance = 0.0;
+  double _budgetRemaining = 0.0;
+  double _monthlyBudget = 0.0;
   int _unreadNotifications = 0;
   List<Map<String, dynamic>> _recentTransactions = [];
   Map<String, double> _categoryExpenses = {};
@@ -35,7 +48,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeUsername();
     _loadDashboardData();
+  }
+
+  void _initializeUsername() {
+    final user = _authService.currentUser;
+    if (user != null && user.email != null) {
+      if (user.email == 'fombadaouda72@gmail.com') {
+        _userName = 'Daouda Fomba';
+      } else {
+        final parts = user.email!.split('@').first.split(RegExp(r'[._-]'));
+        _userName = parts.map((p) {
+          if (p.isEmpty) return '';
+          return p[0].toUpperCase() + p.substring(1);
+        }).join(' ');
+      }
+    }
   }
 
   Future<void> _loadDashboardData() async {
@@ -45,13 +74,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final List<IncomeModel> incomes = await _incomeService.getByMonth(_now.year, _now.month);
       final List<ExpenseModel> expenses = await _expenseService.getByMonth(_now.year, _now.month);
       final int unread = await _notificationService.getUnreadCount();
+      final profile = await _authService.getCurrentUserProfile();
 
       _totalIncomes = incomes.fold(0.0, (sum, i) => sum + i.montant);
       _totalExpenses = expenses.fold(0.0, (sum, e) => sum + e.montant);
       _balance = _totalIncomes - _totalExpenses;
       _unreadNotifications = unread;
+      if (profile != null) {
+        _userName = "${profile.prenom} ${profile.nom}";
+      }
 
-      // Grouper les dépenses par catégorie (depuis ExpenseService)
+      final budgetMap = await _budgetService.getAllAsMap();
+      _monthlyBudget = budgetMap['monthly'] ?? 0.0;
+      _budgetRemaining = _monthlyBudget > 0 ? _monthlyBudget - _totalExpenses : 0.0;
+
       _categoryExpenses = await _expenseService.getGroupedByCategory(_now.year, _now.month);
 
       // Transactions récentes mélangées
@@ -75,8 +111,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ];
       allOps.sort((a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime));
       _recentTransactions = allOps.take(4).toList();
-    } catch (_) {
-      // ignorer
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.expense),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -89,92 +129,145 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final monthLabel = DateFormat('MMMM yyyy', 'fr_FR').format(_now);
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _loadDashboardData,
-        color: AppColors.primary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(left: 20, right: 20, top: 60, bottom: 100),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header Fixe
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
                     children: [
-                      Text("Tableau de bord", style: Theme.of(context).textTheme.headlineMedium),
-                      const SizedBox(height: 4),
-                      Text(monthLabel, style: const TextStyle(color: AppColors.textSecondaryDark)),
-                    ],
-                  ),
-                  Stack(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.notifications_none_rounded, size: 28),
-                        onPressed: () {/* Ouvrir les notifications */},
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isDark ? AppColors.darkCard : AppColors.lightBorder.withOpacity(0.5),
+                          border: Border.all(color: AppColors.primary.withOpacity(0.3), width: 1.5),
+                        ),
+                        child: const Icon(Icons.person_rounded, color: AppColors.primary, size: 24),
                       ),
-                      if (_unreadNotifications > 0)
-                        Positioned(
-                          right: 8,
-                          top: 8,
-                          child: Container(
-                            width: 16,
-                            height: 16,
-                            decoration: const BoxDecoration(
-                              color: AppColors.expense,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$_unreadNotifications',
-                                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                              ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Bonjour,",
+                            style: TextStyle(
+                              color: isDark ? Colors.white60 : AppColors.textSecondaryLight,
+                              fontSize: 12,
                             ),
                           ),
-                        ),
+                          Text(
+                            _userName,
+                            style: TextStyle(
+                              color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.bar_chart_rounded, size: 26),
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatisticsScreen())),
+                      ),
+                      Stack(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.notifications_none_rounded, size: 28),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                            ).then((_) => _loadDashboardData()),
+                          ),
+                          if (_unreadNotifications > 0)
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: const BoxDecoration(color: AppColors.expense, shape: BoxShape.circle),
+                                child: Center(
+                                  child: Text('$_unreadNotifications', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 30),
+            ),
+            const SizedBox(height: 8),
 
-              // Solde
-              _isLoading ? _shimmer(size.width, 160) : _buildBalanceCard(),
-              const SizedBox(height: 24),
+            // Corps Défilant
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _loadDashboardData,
+                color: AppColors.primary,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(left: 20, right: 20, top: 8, bottom: 100),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Solde
+                      _isLoading ? _shimmer(size.width, 160) : _buildBalanceCard(monthLabel),
+                      const SizedBox(height: 24),
 
-              // Stats rapides
-              _isLoading ? _shimmer(size.width, 80) : _buildQuickStatsRow(),
-              const SizedBox(height: 32),
+                      // Stats rapides
+                      _isLoading ? _shimmer(size.width, 80) : _buildQuickStatsRow(),
+                      if (!_isLoading && _monthlyBudget > 0) ...[
+                        const SizedBox(height: 16),
+                        _buildBudgetRemainingCard(isDark),
+                      ],
+                      const SizedBox(height: 32),
 
-              // Graphique
-              Text("Dépenses par catégorie", style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              _isLoading ? _shimmer(size.width, 220) : _buildChartCard(isDark),
-              const SizedBox(height: 32),
+                      // Graphique
+                      Text("Dépenses par catégorie", style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 16),
+                      _isLoading ? _shimmer(size.width, 220) : _buildChartCard(isDark),
+                      const SizedBox(height: 32),
 
-              // Transactions récentes
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text("Transactions récentes", style: Theme.of(context).textTheme.titleLarge),
-                  TextButton(onPressed: () {}, child: const Text("Voir tout")),
-                ],
+                      // Transactions récentes
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text("Transactions récentes", style: Theme.of(context).textTheme.titleLarge),
+                          if (_recentTransactions.isNotEmpty)
+                            TextButton(
+                              onPressed: widget.onSeeAll,
+                              child: const Text("Voir tout", style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _isLoading
+                          ? Column(children: List.generate(3, (i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _shimmer(size.width, 70))))
+                          : _buildRecentList(isDark),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              _isLoading
-                  ? Column(children: List.generate(3, (i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _shimmer(size.width, 70))))
-                  : _buildRecentList(isDark),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildBalanceCard() {
+  Widget _buildBalanceCard(String monthLabel) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -186,16 +279,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Solde du mois", style: TextStyle(color: Colors.white70, fontSize: 16)),
+          Text("Solde du mois ($monthLabel)", style: const TextStyle(color: Colors.white70, fontSize: 15)),
           const SizedBox(height: 8),
           Text(_currencyFormat.format(_balance), style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.bold)),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _summaryItem("Revenus", _totalIncomes, Icons.arrow_downward_rounded),
+              Expanded(child: _summaryItem("Revenus", _totalIncomes, Icons.arrow_downward_rounded)),
+              const SizedBox(width: 8),
               Container(width: 1, height: 40, color: Colors.white24),
-              _summaryItem("Dépenses", _totalExpenses, Icons.arrow_upward_rounded),
+              const SizedBox(width: 8),
+              Expanded(child: _summaryItem("Dépenses", _totalExpenses, Icons.arrow_upward_rounded)),
             ],
           ),
         ],
@@ -211,16 +306,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
           decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
           child: Icon(icon, color: Colors.white, size: 18),
         ),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(height: 2),
-            Text(_currencyFormat.format(amount), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-          ],
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _currencyFormat.format(amount),
+                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildBudgetRemainingCard(bool isDark) {
+    final isLow = _budgetRemaining < _monthlyBudget * 0.2;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: isLow ? AppColors.warning : AppColors.primary.withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.account_balance_wallet_rounded, color: isLow ? AppColors.warning : AppColors.primary),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Budget mensuel restant', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryDark)),
+            Text(_currencyFormat.format(_budgetRemaining > 0 ? _budgetRemaining : 0),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isLow ? AppColors.warning : null)),
+          ])),
+          Text('sur ${_currencyFormat.format(_monthlyBudget)}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryDark)),
+        ],
+      ),
     );
   }
 

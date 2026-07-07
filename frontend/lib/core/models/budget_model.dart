@@ -1,7 +1,9 @@
+import '../utils/json_helpers.dart';
+
 class BudgetModel {
   final String id;
   final double montant;
-  final String periode; // 'daily', 'weekly', 'monthly', 'yearly'
+  final String periode;
   final String userId;
 
   BudgetModel({
@@ -13,16 +15,15 @@ class BudgetModel {
 
   factory BudgetModel.fromJson(Map<String, dynamic> json) {
     return BudgetModel(
-      id: json['id'] as String,
-      montant: (json['montant'] as num).toDouble(),
-      periode: json['periode'] as String,
-      userId: json['userId'] as String,
+      id: JsonHelpers.reqString(json, 'id', 'id'),
+      montant: JsonHelpers.reqDouble(json, 'montant', 'montant'),
+      periode: JsonHelpers.reqString(json, 'periode', 'periode'),
+      userId: JsonHelpers.reqString(json, 'userId', 'user_id'),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
       'montant': montant,
       'periode': periode,
       'userId': userId,

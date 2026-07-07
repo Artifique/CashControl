@@ -6,6 +6,12 @@ import '../../../core/models/user_model.dart';
 import '../../../core/models/notification_model.dart';
 import '../../../shared/widgets/success_dialog.dart';
 import 'notifications_screen.dart';
+import '../../categories/screens/categories_screen.dart';
+import '../../statistics/screens/statistics_screen.dart';
+import '../../reminders/screens/payment_reminders_screen.dart';
+import '../../admin/screens/admin_users_screen.dart';
+import '../../admin/screens/admin_stats_screen.dart';
+import '../../../core/services/export_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool isDarkTheme;
@@ -20,6 +26,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _authService = AuthService();
   final _notificationService = NotificationService();
+  final _exportService = ExportService();
 
   bool _isLoading = true;
   UserModel? _userProfile;
@@ -145,14 +152,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     trailing: Switch.adaptive(value: widget.isDarkTheme, onChanged: (_) => widget.toggleTheme(), activeColor: AppColors.primary),
                   ),
 
+                  _settingsTile(
+                    icon: Icons.person_outline_rounded,
+                    title: "Modifier le profil",
+                    onTap: _showEditProfileDialog,
+                  ),
+
                   _settingsTile(icon: Icons.lock_outline_rounded, title: "Changer le mot de passe", onTap: () => _showChangePasswordDialog()),
+
+                  const SizedBox(height: 20),
+                  Text("Finances", style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+
+                  _settingsTile(
+                    icon: Icons.category_rounded,
+                    title: "Gérer les catégories",
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+                  ),
+                  _settingsTile(
+                    icon: Icons.bar_chart_rounded,
+                    title: "Statistiques & rapports",
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatisticsScreen())),
+                  ),
+                  _settingsTile(
+                    icon: Icons.file_download_rounded,
+                    title: "Exporter (CSV / PDF)",
+                    onTap: _showExportDialog,
+                  ),
+                  _settingsTile(
+                    icon: Icons.payment_rounded,
+                    title: "Rappels de paiement",
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentRemindersScreen())),
+                  ),
 
                   if (isAdmin) ...[
                     const SizedBox(height: 20),
                     const Text("Administration", style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 14)),
                     const SizedBox(height: 10),
-                    _settingsTile(icon: Icons.supervisor_account_rounded, title: "Gestion des utilisateurs"),
-                    _settingsTile(icon: Icons.bar_chart_rounded, title: "Statistiques Globales"),
+                    _settingsTile(
+                      icon: Icons.supervisor_account_rounded,
+                      title: "Gestion des utilisateurs",
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminUsersScreen())),
+                    ),
+                    _settingsTile(
+                      icon: Icons.analytics_rounded,
+                      title: "Statistiques globales",
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminStatsScreen())),
+                    ),
                   ],
 
                   const SizedBox(height: 20),
@@ -162,6 +208,106 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _showExportDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Exporter les données'),
+        content: const Text('Choisissez le format d\'export pour le mois en cours.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await _exportService.exportCsv();
+              } catch (e) {
+                if (mounted) AppDialog.showSnack(context, e.toString(), type: DialogType.error);
+              }
+            },
+            child: const Text('CSV'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await _exportService.exportPdf();
+              } catch (e) {
+                if (mounted) AppDialog.showSnack(context, e.toString(), type: DialogType.error);
+              }
+            },
+            child: const Text('PDF'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditProfileDialog() {
+    final prenomController = TextEditingController(text: _userProfile?.prenom ?? '');
+    final nomController = TextEditingController(text: _userProfile?.nom ?? '');
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Modifier le profil', style: TextStyle(fontWeight: FontWeight.bold)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: prenomController,
+              decoration: InputDecoration(
+                labelText: 'Prénom',
+                prefixIcon: const Icon(Icons.person_outline_rounded, color: AppColors.primary),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: nomController,
+              decoration: InputDecoration(
+                labelText: 'Nom',
+                prefixIcon: const Icon(Icons.badge_outlined, color: AppColors.primary),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          ElevatedButton(
+            onPressed: () async {
+              final prenom = prenomController.text.trim();
+              final nom = nomController.text.trim();
+              if (prenom.isEmpty || nom.isEmpty) {
+                AppDialog.showSnack(context, 'Le prénom et le nom sont obligatoires.', type: DialogType.warning);
+                return;
+              }
+              try {
+                await _authService.updateUserProfile(nom: nom, prenom: prenom);
+                if (mounted) Navigator.pop(context);
+                await _loadData();
+                if (mounted) {
+                  AppDialog.showSnack(context, 'Profil mis à jour avec succès !', type: DialogType.success);
+                }
+              } catch (e) {
+                if (mounted) {
+                  AppDialog.showSnack(context, e.toString(), type: DialogType.error);
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('Enregistrer', style: TextStyle(color: Colors.white)),
+          ),
+        ],
       ),
     );
   }
