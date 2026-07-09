@@ -17,6 +17,7 @@ dependencies:
 
   # Supabase Integration
   supabase_flutter: ^2.6.0
+  flutter_dotenv: ^5.1.0
 
   # Graphiques et Animations
   fl_chart: ^0.69.0
@@ -39,6 +40,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - .env
 
 # Configuration de l'icône de lancement pour l'APK et l'App iOS
 flutter_launcher_icons:
